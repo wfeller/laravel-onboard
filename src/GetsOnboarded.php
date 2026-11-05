@@ -17,9 +17,13 @@ trait GetsOnboarded
     public function scopeOnboarded(Builder $builder, bool $onboarded = true) : Builder
     {
         $clone = $onboarded ? null : clone $builder;
-        $this->onboarding()->steps()->each(static function (OnboardingStep $step) use ($builder) : void {
+
+        // The raw steps, not `$this->onboarding()->steps()`: `$this` is the builder's empty model, and
+        // resolving steps for it runs every attribute closure (a link needing a key throws) and caches
+        // the resolved steps for the life of the process, one set per query.
+        foreach (app(OnboardingSteps::class)->getRawSteps(static::class) as $step) {
             $step->applyScopes($builder);
-        });
+        }
 
         if (! $onboarded) {
             return $clone->whereRaw(

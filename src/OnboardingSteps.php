@@ -17,7 +17,7 @@ class OnboardingSteps
 
     public function getRawSteps(string $onboardedClass) : array
     {
-        return $this->steps[$onboardedClass];
+        return $this->steps[$onboardedClass] ?? [];
     }
 
     /**

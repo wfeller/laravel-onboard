@@ -9,6 +9,8 @@ use WF\Onboard\OnboardingManager;
 use WF\Onboard\Test\Models\Company;
 use WF\Onboard\Test\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use LogicException;
+use ReflectionProperty;
 use stdClass;
 
 class OnboardTest extends TestCase
@@ -402,6 +404,53 @@ class OnboardTest extends TestCase
 
         $this->assertTrue($jane->onboarding()->step('WithCache')->incomplete());
         $this->assertTrue($jane->onboarding()->step('WithoutCache')->incomplete());
+    }
+
+    public function test_onboarded_scope_does_not_resolve_step_attributes()
+    {
+        OnboardFacade::addStep('Linked', User::class)
+            ->title(function (User $user) {
+                throw new LogicException('title resolved');
+            })
+            ->link(function (User $user) {
+                throw new LogicException('link resolved');
+            })
+            ->completeScope(function (Builder $builder) {
+                $builder->where('age', 1);
+            });
+
+        User::query()->insert([
+            ['name' => 'joe', 'age' => 1], // complete
+            ['name' => 'jack', 'age' => 2], // not complete
+        ]);
+
+        $this->assertEquals(1, User::onboarded()->count());
+        $this->assertEquals(1, User::onboarded(false)->count());
+    }
+
+    public function test_onboarded_scope_does_not_cache_steps_per_query()
+    {
+        OnboardFacade::addStep('Step', User::class)
+            ->completeScope(function (Builder $builder) {
+                $builder->where('age', 1);
+            });
+
+        User::onboarded()->count();
+        User::onboarded()->count();
+
+        $cache = new ReflectionProperty(OnboardingSteps::class, 'stepsCache');
+
+        $this->assertSame([], $cache->getValue($this->app->get(OnboardingSteps::class)));
+    }
+
+    public function test_onboarded_scope_requires_every_step_to_have_a_scope()
+    {
+        OnboardFacade::addStep('Scopeless', User::class);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("Missing scope for step 'Scopeless'");
+
+        User::onboarded();
     }
 
     private function boolCallable(bool $return = true) : \Closure

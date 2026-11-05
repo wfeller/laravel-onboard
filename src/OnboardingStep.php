@@ -161,7 +161,9 @@ class OnboardingStep implements Arrayable
         }
 
         if (! isset($this->completeScope)) {
-            throw new LogicException("Missing scope for step '{$this->title}' and class '".get_class($this->user)."'");
+            // The code, not the title or the user: the onboarded scope applies unresolved steps, whose
+            // title may still be a closure and whose user is unset.
+            throw new LogicException("Missing scope for step '{$this->code}'");
         }
 
         if (isset($this->requiredScope)) {
